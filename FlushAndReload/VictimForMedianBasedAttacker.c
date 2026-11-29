@@ -82,6 +82,9 @@ int main()
                 }
                 printf("- Memory written 100 times!");
             }
+            else{
+                printf("- Unknown command!");
+            }
         }
 
         else if(read_char=='X'){
