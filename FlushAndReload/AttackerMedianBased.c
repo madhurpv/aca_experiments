@@ -11,7 +11,7 @@
 #endif
 
 
-#define SLEEP_TIME_MICROSEC 10
+#define SLEEP_TIME_MICROSEC 5
 #define THRESHOLD_SCALING 0.75
 #define TESTING_THRESHOLD_SAMPLES 1
 
@@ -35,6 +35,16 @@ void sleep_us(HANDLE timer, LONGLONG microseconds) {
 
     WaitForSingleObject(timer, INFINITE);
 }
+
+
+void wait_loop(LONGLONG microseconds) {
+    for (volatile unsigned int i = 0; i < microseconds*1000; i++) {
+        _mm_pause();
+    }
+}
+
+
+
 
 
 
@@ -163,7 +173,7 @@ int main()
 
     printf("\nProfiling...");
 
-    #define PROFILING_SAMPLES 40000
+    #define PROFILING_SAMPLES 500
     uint64_t timings[PROFILING_SAMPLES];
 
     for(int i=0; i<PROFILING_SAMPLES; i++){
@@ -183,6 +193,7 @@ int main()
 
         checksum ^= a;  // Statement to make sure a is used, so compiler does not optimize it away
         //sleep_us(hTimer, SLEEP_TIME_MICROSEC);
+        wait_loop(SLEEP_TIME_MICROSEC);
     }
 
     FILE *fptr = fopen("alternatetimings.txt", "w");
@@ -228,6 +239,7 @@ int main()
             checksum ^= a;
             //Sleep(1);
             //sleep_us(hTimer, SLEEP_TIME_MICROSEC);
+            wait_loop(SLEEP_TIME_MICROSEC);
         }
 
         for (int i = 0; i < TESTING_SAMPLES; i++)

@@ -69,18 +69,18 @@ int main()
             scanf(" %c", &read_char);
             if(read_char=='R'){
                 char a;
-                for(int i=0; i<100; i++){
+                for(int i=0; i<1000; i++){
                     a = *target-'0';
                     checksum ^= a;
                 }
-                printf("- Read value %d 100 times", a);
+                printf("- Read value %d 1000 times", a);
             }
             else if(read_char=='W'){
-                for(int write_value = 0; write_value<100; write_value++){
+                for(int write_value = 0; write_value<1000; write_value++){
                     szMsg[0] = '0' + write_value%10;
                     CopyMemory((void *)pBuf, szMsg, ((strlen(szMsg)+1) * sizeof(char)));
                 }
-                printf("- Memory written 100 times!");
+                printf("- Memory written 1000 times!");
             }
             else{
                 printf("- Unknown command!");
