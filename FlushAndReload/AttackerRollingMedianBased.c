@@ -11,9 +11,10 @@
 #endif
 
 
-#define SLEEP_TIME_MICROSEC 10
+#define SLEEP_TIME_MICROSEC 5
 #define THRESHOLD_SCALING 0.75
 #define TESTING_THRESHOLD_SAMPLES 1
+#define ROLLING_MEDIAN_SAMPLES 40000
 
 
 #define BUF_SIZE 2
@@ -37,6 +38,16 @@ void sleep_us(HANDLE timer, LONGLONG microseconds) {
 }
 
 
+void wait_loop(LONGLONG microseconds) {
+    for (volatile unsigned int i = 0; i < microseconds*1000; i++) {
+        _mm_pause();
+    }
+}
+
+
+
+
+
 
 int compare(const void *a, const void *b) {
     uint64_t int_a = *(const uint64_t *)a;
@@ -58,8 +69,15 @@ uint64_t findMedian(uint64_t arr[], uint64_t n) {
     }
 }
 
+uint64_t findFirstQuartile(uint64_t arr[], uint64_t n) {
+    // 1. Sort the array in ascending order
+    qsort(arr, n, sizeof(uint64_t), compare);
 
-int count_below_threshold(uint64_t testing_timings[], int TESTING_SAMPLES, int threshold){
+    return arr[n / 10];
+}
+
+
+int count_below_threshold(uint64_t testing_timings[], int TESTING_SAMPLES, uint64_t threshold){
     int below_threshold = 0;
     for(int i=0; i<TESTING_SAMPLES; i++){
         if(testing_timings[i]<threshold){
@@ -156,7 +174,7 @@ int main()
 
     printf("\nProfiling...");
 
-    #define PROFILING_SAMPLES 40000
+    #define PROFILING_SAMPLES 500
     uint64_t timings[PROFILING_SAMPLES];
 
     for(int i=0; i<PROFILING_SAMPLES; i++){
@@ -176,6 +194,7 @@ int main()
 
         checksum ^= a;  // Statement to make sure a is used, so compiler does not optimize it away
         //sleep_us(hTimer, SLEEP_TIME_MICROSEC);
+        wait_loop(SLEEP_TIME_MICROSEC);
     }
 
     FILE *fptr = fopen("alternatetimings.txt", "w");
@@ -198,11 +217,14 @@ int main()
     #define TESTING_SAMPLES 100
     uint64_t testing_timings[TESTING_SAMPLES];
 
+    uint64_t rolling_timings[ROLLING_MEDIAN_SAMPLES];  
+    int rolling_count = 0;
+
     while(1){
         for(int i=0; i<TESTING_SAMPLES; i++){
             //printf("%s\n", pBuf);
             //scanf("%d", &temp);
-            
+
             uint64_t start, end;
             unsigned int aux;
 
@@ -215,12 +237,17 @@ int main()
 
             //printf("%llu\n", (unsigned long long)(end - start));
             testing_timings[i] = end - start;
+
+            rolling_timings[rolling_count] = end - start;
+            rolling_count++;
+
             _mm_clflush(pBuf);
             _mm_mfence();
 
             checksum ^= a;
             //Sleep(1);
             //sleep_us(hTimer, SLEEP_TIME_MICROSEC);
+            wait_loop(SLEEP_TIME_MICROSEC);
         }
 
         for (int i = 0; i < TESTING_SAMPLES; i++)
@@ -229,13 +256,22 @@ int main()
             //printf("%llu\n", (unsigned long long)timings[i]);
         }
 
-        int below_threshold = count_below_threshold(testing_timings, TESTING_SAMPLES, median*THRESHOLD_SCALING);
+        //uint64_t current_median = findFirstQuartile(testing_timings, TESTING_SAMPLES);
+        int below_threshold = count_below_threshold(testing_timings, TESTING_SAMPLES, (uint64_t)(median*THRESHOLD_SCALING));
         if(below_threshold >= TESTING_THRESHOLD_SAMPLES){
             //printf("Victim highly likely accessing memory!! ");
             printf("Victim highly likely accessing memory!! Current below_threshold %" PRIu64 "\n", below_threshold);
         }
         //printf("Current Median %" PRIu64 "\n", current_median);
 
+
+        // Recalculate median after every ROLLING_MEDIAN_SAMPLES testing samples
+        if(rolling_count == ROLLING_MEDIAN_SAMPLES){
+            median = findMedian(rolling_timings, ROLLING_MEDIAN_SAMPLES);
+            printf("Updated rolling median : %" PRIu64 "   ", median);
+            printf("Updated threshold : %f\n", median*THRESHOLD_SCALING);
+            rolling_count = 0;
+        }
 
     }
 
